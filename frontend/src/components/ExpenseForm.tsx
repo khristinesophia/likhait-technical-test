@@ -13,6 +13,7 @@ interface ExpenseFormProps {
   onSubmit: (data: ExpenseFormData) => Promise<void>;
   onCancel?: () => void;
   submitLabel?: string;
+  categories?: Array<{ id: number; name: string }>;
 }
 
 export function ExpenseForm({
@@ -20,6 +21,7 @@ export function ExpenseForm({
   onSubmit,
   onCancel,
   submitLabel = "Add Expense",
+  categories = [],
 }: ExpenseFormProps) {
   const { formData, errors, isSubmitting, handleChange, handleSubmit } =
     useExpenseForm({
@@ -39,10 +41,17 @@ export function ExpenseForm({
     marginTop: "0.5rem",
   };
 
-  const categoryOptions = EXPENSE_CATEGORIES.map((category) => ({
-    value: category,
-    label: category,
-  }));
+  const categoryOptions = (
+    categories && categories.length > 0 ?
+    categories.map((category) => ({
+      value: category.name,
+      label: category.name,
+    })) :
+    EXPENSE_CATEGORIES.map((category) => ({
+      value: category,
+      label: category,
+    }))
+  );
 
   return (
     <form onSubmit={handleSubmit} style={formStyle}>
