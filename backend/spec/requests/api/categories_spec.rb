@@ -21,5 +21,36 @@ RSpec.describe "Api::Categories", type: :request do
       json = JSON.parse(response.body)
       expect(json.map { |c| c["name"] }).to eq([ "Food", "Supplies", "Transport" ])
     end
+
+    describe "POST /api/categories" do
+      context "with valid parameters" do
+        it "creates a new category" do
+          expect {
+            post "/api/categories", params: { category: { name: "Groceries" } }
+          }.to change(Category, :count).by(1)
+
+          expect(response).to have_http_status(:created)
+          json = JSON.parse(response.body)
+          expect(json["name"]).to eq("Groceries")
+        end
+      end
+
+      context "with invalid parameters" do
+        it "returns errors for blank name" do
+          post "/api/categories", params: { category: { name: "" } }
+          expect(response).to have_http_status(:unprocessable_entity)
+          json = JSON.parse(response.body)
+          expect(json["errors"]).to include("Name can't be blank")
+        end
+
+        it "returns errors for duplicate name" do
+          Category.create!(name: "Utilities")
+          post "/api/categories", params: { category: { name: "utilities" } }
+          expect(response).to have_http_status(:unprocessable_entity)
+          json = JSON.parse(response.body)
+          expect(json["errors"]).to include("Name has already been taken")
+        end
+      end
+    end
   end
 end

@@ -1,11 +1,17 @@
 import React, { useState, useEffect } from "react";
-import { getExpenses, createExpense } from "../services/api";
-import { Expense, ExpenseFormData } from "../types";
+import {
+  getExpenses,
+  createExpense,
+  fetchCategories as fetchCategoriesAPI,
+  createCategory as createCategoryAPI,
+} from "../services/api";
+import { Expense, ExpenseFormData, Category } from "../types";
 import YearNavigation from "../components/YearNavigation";
 import { MonthNavigation } from "../components/MonthNavigation";
 import CategoryBreakdown from "../components/CategoryBreakdown";
 import { CalendarExpenseTable } from "../components/CalendarExpenseTable";
 import { ExpenseForm } from "../components/ExpenseForm";
+import { CategoryForm } from "../components/CategoryForm";
 import { Modal, Button } from "../vibes";
 import { COLORS } from "../constants/colors";
 
@@ -13,6 +19,10 @@ const HistoryPage: React.FC = () => {
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
+
+  const [availableCategories, setAvailableCategories] = useState<Category[]>([]);
+  const [catsLoading, setCatsLoading] = useState(false);
+  const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
 
   // Get year and month from URL params, default to current date if not provided
   const getInitialYearMonth = () => {
@@ -49,6 +59,10 @@ const HistoryPage: React.FC = () => {
     fetchExpenses();
   }, [selectedYear, selectedMonth]);
 
+  useEffect(() => {
+    loadCategories();
+  }, []);
+
   const fetchExpenses = async () => {
     try {
       setLoading(true);
@@ -78,6 +92,29 @@ const HistoryPage: React.FC = () => {
       fetchExpenses();
     } catch (error) {
       console.error("Error creating expense:", error);
+      throw error;
+    }
+  };
+
+  const loadCategories = async () => {
+    try {
+      setCatsLoading(true);
+      const data = await fetchCategoriesAPI();
+      setAvailableCategories(data);
+    } catch (error) {
+      console.error("Error loading categories", error);
+    } finally {
+      setCatsLoading(false);
+    }
+  };
+
+  const handleAddCategory = async (name: string) => {
+    try {
+      await createCategoryAPI(name);
+      setIsCategoryModalOpen(false);
+      loadCategories();
+    } catch (error) {
+      console.error("Error creating category", error);
       throw error;
     }
   };
@@ -148,9 +185,21 @@ const HistoryPage: React.FC = () => {
             onYearChange={handleYearChange}
           />
         </div>
-        <Button variant="primary" onClick={() => setIsModalOpen(true)}>
-          Add Expense
-        </Button>
+        <div style={{ display: "flex", gap: "0.5rem" }}>
+          <Button 
+            variant="secondary" 
+            onClick={() => setIsCategoryModalOpen(true)}
+          >
+            Add Category
+          </Button>
+          <Button
+            variant="primary"
+            onClick={() => setIsModalOpen(true)}
+            disabled={catsLoading}
+          >
+            Add Expense
+          </Button>
+        </div>
       </div>
 
       <MonthNavigation
@@ -187,6 +236,18 @@ const HistoryPage: React.FC = () => {
         <ExpenseForm
           onSubmit={handleAddExpense}
           onCancel={() => setIsModalOpen(false)}
+          categories={availableCategories}
+        />
+      </Modal>
+
+      <Modal
+        isOpen={isCategoryModalOpen}
+        onClose={() => setIsCategoryModalOpen(false)}
+        title="Add New Category"
+      >
+        <CategoryForm
+          onSubmit={handleAddCategory}
+          onCancel={() => setIsCategoryModalOpen(false)}
         />
       </Modal>
     </div>
