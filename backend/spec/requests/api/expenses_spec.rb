@@ -51,7 +51,7 @@ RSpec.describe "Api::Expenses", type: :request do
     end
 
     context "with invalid parameters" do
-      it "with negative amounts" do
+      it "rejects negative amounts" do
         invalid_params = {
           expense: {
             description: "Invalid expense",
@@ -63,12 +63,14 @@ RSpec.describe "Api::Expenses", type: :request do
 
         expect {
           post "/api/expenses", params: invalid_params, as: :json
-        }.to change(Expense, :count).by(1)
+        }.not_to change(Expense, :count)
 
-        expect(response).to have_http_status(:created)
+        expect(response).to have_http_status(:unprocessable_entity)
+        json = JSON.parse(response.body)
+        expect(json["errors"]).to include("Amount must be greater than 0")
       end
 
-      it "with empty descriptions" do
+      it "rejects empty descriptions" do
         invalid_params = {
           expense: {
             description: "",
@@ -80,10 +82,42 @@ RSpec.describe "Api::Expenses", type: :request do
 
         expect {
           post "/api/expenses", params: invalid_params, as: :json
-        }.to change(Expense, :count).by(1)
+        }.not_to change(Expense, :count)
 
-        expect(response).to have_http_status(:created)
+        expect(response).to have_http_status(:unprocessable_entity)
+        json = JSON.parse(response.body)
+        expect(json["errors"]).to include("Description can't be blank")
       end
+
+      it "rejects future dates" do
+        invalid_params = {
+          expense: {
+            description: "Future expense",
+            amount: 50.00,
+            category_id: food_category.id,
+            date: Date.today + 1
+          }
+        }
+
+        expect {
+          post "/api/expenses", params: invalid_params, as: :json
+        }.not_to change(Expense, :count)
+
+        expect(response).to have_http_status(:unprocessable_entity)
+        json = JSON.parse(response.body)
+        expect(json["errors"]).to include("Date can't be in the future")
+      end
+    end
+  end
+
+  describe "PUT /api/expenses/:id" do
+    let!(:existing_expense) { Expense.create!(description: "Old", amount: 20.0, category: food_category, date: Date.today) }
+
+    it "rejects updating to a future date" do
+      put "/api/expenses/#{existing_expense.id}", params: { expense: { date: Date.today + 5 } }, as: :json
+      expect(response).to have_http_status(:unprocessable_entity)
+      json = JSON.parse(response.body)
+      expect(json["errors"]).to include("Date can't be in the future")
     end
   end
 end
